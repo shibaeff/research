@@ -1,0 +1,901 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{tabularx}
+\usepackage{listings}
+
+
+\usepackage{xcolor}
+
+%Russian-specific packages
+%--------------------------------------
+\usepackage{cmap}					% поиск в PDF
+\usepackage[T2A]{fontenc}			% кодировка
+\usepackage[utf8]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+%--------------------------------------
+
+\lstdefinelanguage{MyLang}{morekeywords={storebe, loadbe,loadi, rol, orbe, subi, cmpj,cmpjn,cmpjg,cmpjl, j, tree\_lpm, tree\_in},sensitive=false,morecomment=[l]{//},morecomment=[s]{/*}{*/},morestring=[b]",}
+\lstdefinelanguage{Pseudo}{morekeywords={procedure,if,endif,for,else,then,not,all,in,do,endfor},sensitive=false,morecomment=[l]{//},morecomment=[s]{/*}{*/},morestring=[b]",}
+\lstset
+{language=MyLang,frame=tb,
+ extendedchars=true,escapechar=',
+ commentstyle=\itshape,
+ numbers=left,
+ basicstyle=\footnotesize\ttfamily,
+ keywordstyle=\footnotesize\ttfamily\bf,
+ xleftmargin=20pt,
+ xrightmargin=20pt,}
+ \newenvironment{comment}{}{}
+
+\newcounter{inlineequation}
+\setcounter{inlineequation}{0}
+\renewcommand{\theinlineequation}{(\Roman{inlineequation})}
+
+\newcommand{\inlineeq}[1]{\refstepcounter{inlineequation}\theinlineequation\ \(#1\)}
+
+\begin{document}
+
+\title{Optimizing Parameters for Blockchain Storage for the RunOS SDN Controller
+}
+% *\\
+% {\footnotesize \textsuperscript{*}Note: Sub-titles are not captured in Xplore and
+% should not be used}
+% \thanks{Identify applicable funding agency here. If none, delete this.}
+% }
+
+% \author{\IEEEauthorblockN{Pavel Shibaev\IEEEauthorrefmark{1}}
+% % \IEEEauthorblockA{
+% % pshibaev@lvk.cs.msu.ru}
+
+% \and
+% \IEEEauthorblockN{Andrey Chupakhin\IEEEauthorrefmark{1}}
+% % \IEEEauthorblockA{
+% % andrewchup@lvk.cs.msu.ru}
+% \\
+
+% \IEEEauthorblockA{
+% \IEEEauthorrefmark{1}Institution1
+%     \\\{1, 4\}@abc.com}
+% }
+\author{
+\IEEEauthorblockN{Viktor Piskovski\IEEEauthorrefmark{1}, vpiskovski@lvk.cs.msu.ru,}
+\IEEEauthorblockN{Pavel Shibaev\IEEEauthorrefmark{1}, pshibaev@lvk.cs.msu.ru,}
+
+\IEEEauthorblockA{\IEEEauthorrefmark{1}\textit{Lomonosov Moscow State University, }\\
+\textit{Computational Mathematics and Cybernetics Department,}\\
+ Moscow, Russia \\}
+}
+
+\maketitle
+
+% \textit{Lomonosov Moscow State University}\\
+% Moscow, Russia
+\begin{abstract}
+% В данной работе исследуется использование блокчейна для повышения надежности и отказоустойчивости хранения данных в приложениях сетевого контроллера RunOS. Проведен обзор существующих подходов и технологий блокчейн, разработана теоретическая модель интеграции блокчейна с RunOS. Создан экспериментальный стенд, на котором проведены испытания для оценки производительности и надежности предложенного решения. Результаты показали, что использование блокчейна обеспечивает значительное улучшение в отказоустойчивости и безопасности данных, а также предложены рекомендации по оптимальной конфигурации блокчейн-сети для сетевых приложений.
+
+This paper explores the use of blockchain technology to increase the reliability and fault tolerance of data storage in applications for the RunOS Software Defined Networking (SDN) controller. An overview of existing bapproaches and blockchain technologies has been conducted, and a theoretical model for integrating blockchain with RunOS has been developed. An experimental stand has been created, where tests have been carried out to assess the performance and reliability of the proposed solution. The results showed that the use of blockchain provides a significant improvement in fault tolerance and data security, and recommendations on the optimal configuration of the blockchain network for network applications are proposed.
+
+
+\end{abstract}
+
+\begin{IEEEkeywords}
+blockchain, data storage, RunOS, SDN, network controller,  Tendermint
+\end{IEEEkeywords}
+
+\section{Introduction}
+% В последние годы технология блокчейн приобрела значительную популярность благодаря своей способности обеспечивать надежное и безопасное хранение данных. Блокчейн представляет собой распределенную базу данных, которая хранит информацию в виде цепочки блоков, каждый из которых защищен криптографическими методами. Эта технология широко используется в различных областях, включая финансы, логистику и здравоохранение.
+
+In recent years, blockchain technology has gained significant popularity due to its ability to provide reliable and secure data storage. The blockchain is a distributed database that stores information in the form of a chain of blocks, each of which is protected by cryptographic methods. This technology is widely used in various fields, including finance, logistics and healthcare.
+
+% Одной из перспективных областей применения блокчейна является обеспечение отказоустойчивости и надежности сетевых приложений. В частности, в данной работе рассматривается использование блокчейна для хранения данных приложений сетевого контроллера RunOS. RunOS — это программируемая платформа для создания сетевых приложений, которая позволяет гибко управлять сетевыми ресурсами и оперативно реагировать на изменения в сети.
+
+One of the promising areas of blockchain application is to ensure fault tolerance and reliability of network applications. In particular, this paper discusses the use of blockchain for storing application data of the RunOS network controller. RunOS is a programmable platform for creating network applications that allows you to flexibly manage network resources and quickly respond to changes in the network.
+
+% Основной целью данного исследования является демонстрация потенциала использования блокчейна в качестве механизма отказоустойчивого хранения данных для приложений RunOS. Для достижения этой цели был собран экспериментальный стенд, состоящий из контроллера RunOS и блокчейн-сети. На этом стенде были проведены испытания, которые позволили выявить наиболее эффективную конфигурацию алгоритма консенсуса блокчейн-сети, а также получить данные о функциональной зависимости между скоростью потока транзакций, средним размером транзакции и долей отклоненных транзакций.
+The main purpose of this study is to demonstrate the potential of using blockchain as a fault-tolerant data storage mechanism for RunOS applications. To achieve this goal, an experimental stand consisting of a RunOS controller and a blockchain network was assembled. Tests were carried out at this stand, which made it possible to identify the most effective configuration of the blockchain network consensus algorithm, as well as to obtain data on the functional relationship between the transaction flow rate, the average transaction size and the proportion of rejected transactions.
+
+% В рамках исследования проведен обзор предметной области, включая существующие работы в области SDN (Software-Defined Networking) и блокчейн-технологий. Описана экспериментальная установка и методика испытаний, представлены результаты экспериментов и разработана модель для выбора оптимальных значений конфигурации блокчейна на основе полученных данных.
+As part of the study, a review of the subject area was conducted, including existing work in the field of SDN (Software-Defined Networking) and blockchain technologies. An experimental setup and test procedure are described, experimental results are presented, and a model is developed to select the optimal values of the blockchain configuration based on the data obtained.
+
+% Данная работа способствует пониманию того, как блокчейн может быть интегрирован в сетевые приложения для повышения их надежности и отказоустойчивости, и предлагает практические рекомендации по использованию этой технологии в сетевых контроллерах.
+
+This work contributes to understanding how blockchain can be integrated into network applications to increase their reliability and fault tolerance, and offers practical recommendations on the use of this technology in network controllers.
+ 
+
+\section{Problem statement}
+% Целью данного исследования является разработка и оценка механизма использования технологии блокчейн для обеспечения отказоустойчивости и надежности хранения данных в приложениях сетевого контроллера RunOS. Для достижения этой цели необходимо решить следующие задачи:
+
+% \begin{itemize}
+%     \item Провести обзор существующих подходов и технологий блокчейн, а также их применений в области программно-определяемых сетей (SDN).
+%     \item Разработать теоретическую и математическую модель для интеграции блокчейн-технологий с RunOS, определив основные параметры и зависимости.
+%     \item Создать экспериментальный стенд, включающий контроллер RunOS и блокчейн-сеть, для проведения испытаний.
+%     \item Разработать блокчейн-приложение для хранения данных, обрабатываемых и генерируемых приложениями контроллера RunOS.
+%     \item Провести серию экспериментов для оценки производительности, надежности и отказоустойчивости разработанного решения.
+%     \item Проанализировать результаты экспериментов и выявить оптимальные параметры конфигурации блокчейн-сети для использования в RunOS.
+%     \item Разработать рекомендации по интеграции блокчейн-технологий в приложения сетевого контроллера RunOS для повышения их надежности и отказоустойчивости.
+% \end{itemize}
+
+% Проведение данных исследований позволит продемонстрировать потенциал использования блокчейна в качестве механизма отказоустойчивого хранения данных в сетевых приложениях. В рамках экспериментов будут исследованы различные конфигурации блокчейн-сети, оценена их производительность и надежность, а также предложены практические рекомендации по их применению.
+
+% Основные аспекты, которые необходимо учитывать при решении поставленных задач, включают:
+% \begin{itemize}
+%     \item Выбор подходящей платформы блокчейн и алгоритма консенсуса, обеспечивающего баланс между производительностью и безопасностью.
+%     \item Определение способов интеграции блокчейн-приложений с RunOS для обеспечения совместимости и эффективности.
+%     \item Оценка влияния параметров блокчейн-сети на общую производительность и отказоустойчивость системы.
+%     \item Разработка методов мониторинга и управления блокчейн-сетью в контексте сетевого контроллера RunOS.
+% \end{itemize}
+
+% Решение этих задач требует комплексного подхода, включающего как теоретическое моделирование, так и практическое экспериментирование. Ожидается, что результаты данного исследования внесут значительный вклад в развитие технологий отказоустойчивого хранения данных в сетевых приложениях, основанных на SDN и блокчейн.
+
+% Имеется самообучающийся коммутатор второго уровня (l2-learning-switch, далее -- L2 LS) в виде приложения для сетевого контроллера RunOS и блокчейн для хранения данных приложения. Задача состоит в том, чтобы выявить зависимости, которые позволили бы настраивать блокчейн--сеть (в частности, параметры консенсуса в этой сети) оптимальным образом.
+There is a self-learning switch of the second level (l2-learning-switch, hereinafter - L2 LS) in the form of an application for the RunOS network controller and a blockchain for storing application data. The task is to identify dependencies that would allow you to configure the blockchain network (in particular, the consensus parameters in this network) in an optimal way.
+
+% Для достижения этой цели определим следующие переменные:
+% \begin{itemize}
+%     \item пропускная способность блокчейн--сети ($T$) --- количество транзакций, попадающих в распределенный реестр, в единицу времени;
+%     \item  интенсивность потока транзакций ($f$) --- количество поступающих на узлы--валидаторы в течение эксперимента транзакций в единицу времени;
+%     \item доля отклоненных транзакций ($Q = 1 - \frac{T}{f}$) --- доля транзакций в единицу времени, попавших в сеть, но не включенных в блоки;
+%     \item средний размер транзакции ($s$) --- средний размер транзакции в потоке транзакций;
+%     \item конфигурация алгоритма консенсуса ($C_i, i \in {1,2,3}$) есть кортеж $(b, p, \tau)$,  $b$ --- скорость байтового потока передачи транзакций, $p$ --- количество постоянных соединений, $\tau$ --- интервал голосования; рассматриваются варианты конфигурации представленные в таблице \ref{tab:parameters_table}.
+% \end{itemize}
+To achieve this goal, we define the following variables:
+\begin{itemize}
+    \item throughput of the blockchain network ($T$) --- the number of transactions entering the distributed registry, per unit of time;
+    \item transaction flow rate ($f$) --- the number of transactions received by validator nodes during the experiment per unit of time;
+    \item share of rejected transactions ($Q = 1 - \frac{T}{f}$) --- share of transactions per unit of time that entered the network but are not included in blocks;
+    \item average transaction size ($s$) --- average transaction size in the transaction stream;
+    \item configuration of the consensus algorithm ($C_i, i \in {1,2,3}$) there is a tuple $(b, p, \tau)$, $b$ --- the speed of the byte stream of transaction transmission, $p$ --- the number of permanent connections, $\tau$ --- interval voting; the configuration options presented in the table \ref{tab:parameters_table} are considered.
+\end{itemize}
+
+% \begin{table}[hbtp]
+% \centering
+
+% \begin{tabularx}{\linewidth}{|X |l |l |l|} \hline     
+% \textbf{Параметр} & \textbf{Вариант 1 (\(C_1\)) } & \textbf{Вариант 2} (\(C_2\))  & \textbf{Вариант 3 (\(C_3\)) } \\ \hline 
+% Скорость передачи транзакций \textit{b}, Мб/с & 5 & 1 & 5 \\ \hline 
+% Количество постоянных соединений \textit{p} & 10 & 5 & 5 \\ \hline 
+% Интервал голосования $\tau$, с & 3 & 10 & 10 \\ \hline
+% \end{tabularx}
+%     \caption{Возможные конфигурации алгоритма консенсуса}
+%     \label{tab:parameters_table}
+% \end{table}
+
+\begin{table}[hbtp]
+\centering
+
+\begin{tabularx}{\linewidth}{|X |l |l |l|} \hline     
+\textbf{Parameter} & \textbf{Option 1 (\(C_1\)) } & \textbf{Option 2} (\(C_2\))  & \textbf{Option 3 (\(C_3\)) } \\ \hline 
+\textit{b}, Mb/s & 5 & 1 & 5 \\ \hline 
+ \textit{p} & 10 & 5 & 5 \\ \hline 
+ $\tau$, c & 3 & 10 & 10 \\ \hline
+\end{tabularx}
+    \caption{Possible configurations of the consensus algorithm}
+    \label{tab:parameters_table}
+\end{table}
+
+
+% Требуется выявить зависимости $T(C_i, f)$ и $Q(C_i, f)$, $i \in {1,2,3}$. Для лучшей конфигурации исследовать зависимости $T(s, f)$, $Q(s, f)$.  Табличные данные об этих зависимостях позволяют аппроксимировать функции $f(s, Q)$ и $s(f, Q)$ для того, чтобы найти решение следующих задач. Первая задача состоит в максимизации $f$ при заданном $s=s_0$ и заданном ограничении на долю отклоненных транзакций $Q \leq Q_0$:
+
+It is required to identify the dependencies $T(C_i, f)$ and $Q(C_i, f)$, $i\in {1,2,3}$. For a better configuration, investigate the dependencies $T(s, f)$, $Q(s, f)$.  Tabular data on these dependencies allows us to approximate the functions $f(s, Q)$ and $s(f, Q)$ in order to find a solution to the following problems. The first task is to maximize $f$ for a given $s=s_0$ and a given limit on the proportion of rejected transactions $Q\lq_0$:
+\\
+\begin{equation}
+\left\{ \begin{split}
+    & max \ f(s_0, Q) \\
+    & Q \leq Q_0 
+\end{split}
+\right.
+\label{formula1}
+\end{equation}
+\\
+
+The second task, which does not depend on the first, is to maximize $s$ for a given $f=f_0$ with a given limit on the proportion of rejected transactions $Q\leq Q_0$.
+\\
+\begin{equation}
+\left\{ \begin{split}
+    & max \ s(f_0, Q) \\
+    & Q \leq Q_0 
+\end{split} 
+\right.
+\label{formula2}
+\end{equation}
+\\
+
+
+\section{Survey}
+% Был сделан на основе следующих целей и критериев:
+% \begin{itemize}
+%     \item особенности хранения данных в блокчейн--хранилище по сравнению с централизованной БД (наличие доверенной стороны, конфиденциальность данных, надежность и отказоустойчивость, резервирование, безопасность);
+%     \item интеграция контроллеров ПКС и блокчейн--систем (контроллер, способ построения топологии, используемая блокчейн-технология);
+
+%     \item алгоритмы консенсуса (синхронизация, византийская отказоустойчивость, масштабируемость, пропускная способность, финализация транзакций);
+
+%     \item выбор наилучшей системы для реализации блокчейн--приложения.
+
+% \end{itemize}
+
+It was made based on the following goals and criteria:
+\begin{itemize}
+    \item features of data storage in blockchain storage compared to a centralized database (availability of a trusted party, data confidentiality, reliability and fault tolerance, redundancy, security);
+    \item integration of PC controllers and blockchain systems (controller, topology construction method, blockchain technology used);
+
+    \item consensus algorithms (synchronization, Byzantine fault tolerance, scalability, throughput, transaction finalisation);
+
+    \item choosing the best system for implementing a blockchain application.
+
+\end{itemize}
+
+
+% \subsection{Особенности хранения данных в блокчейн--хранилище}
+
+% Одним из основных преимуществ блокчейн--хранилищ по сравнению с централизованными базами данных является отсутствие необходимости в доверенной третьей стороне. Это достигается за счет децентрализованной природы блокчейна, где каждый узел сети хранит копию всей цепочки блоков. Основные аспекты, рассматриваемые в этой части обзора, включают:
+% \begin{itemize}
+%     \item \textbf{Конфиденциальность данных}: Блокчейн предоставляет механизмы для обеспечения конфиденциальности данных, что особенно важно в сетевых приложениях.
+%     \item \textbf{Надежность и отказоустойчивость}: Благодаря децентрализации, блокчейн обеспечивает высокую степень надежности и отказоустойчивости данных.
+%     \item \textbf{Резервирование}: Все узлы сети содержат полную копию блокчейна, что обеспечивает надежное резервирование данных.
+%     \item \textbf{Безопасность}: Использование криптографических алгоритмов и консенсусных механизмов обеспечивает высокий уровень безопасности данных.
+% \end{itemize}
+
+% На практике предпочтение в пользу того или иного способа хранения данных контроллера ПКС выбирается в зависимости от требований к системе. Выбор в пользу блокчейн--хранилища стоит делать в случае повышенных требований к конфиденциальности данных, надежности, резервированию и безопасности при условии, что допустимо снижение производительности.
+\subsection{Features of data storage in blockchain storage}
+
+One of the main advantages of blockchain storage compared to centralized databases is the absence of the need for a trusted third party. This is achieved due to the decentralized nature of the blockchain, where each node of the network stores a copy of the entire block chain. The main aspects covered in this part of the review include:
+\begin{itemize}
+    \item \textbf{Data Privacy}: Blockchain provides mechanisms to ensure data privacy, which is especially important in network applications.
+    \item \textbf{Reliability and fault tolerance}: Thanks to decentralization, the blockchain provides a high degree of reliability and fault tolerance of data.
+    \item \textbf{Backup}: All nodes of the network contain a complete copy of the blockchain, which ensures reliable data backup.
+    \item \textbf{Security}: The use of cryptographic algorithms and consensus mechanisms ensures a high level of data security.
+\end{itemize}
+
+In practice, the preference in favor of one or another method of storing the data of the PC controller is chosen depending on the system requirements. The choice in favor of blockchain storage should be made in case of increased requirements for data confidentiality, reliability, redundancy and security, provided that a decrease in performance is acceptable.
+\begin{table}[htbp]
+    \centering
+    \begin{tabularx}{\linewidth}{|p{4cm}|X|X|} \hline 
+         \textbf{Comparison criteria} &  \textbf{Blockchain}&  \textbf{Central Database} \\ \hline 
+         Trusted Party& Can work without a trusted party& Requires a trusted party \\\hline
+         Data privacy&  All nodes have access to all data & You can set access levels for data\\\hline 
+         Reliability/ fault tolerance&  The data is distributed between the nodes&  The data is stored in the central database \\\hline 
+         Efficiency&  It takes time to reach consensus and complete the transaction&  No overhead for consensus\\\hline 
+         Reservation&  Each node has a complete last copy& Some nodes may have an incomplete copy of the data\\\hline
+         Security& Cryptographic tools are used& Traditional access control is used\\\hline
+    \end{tabularx}
+    \caption{Comparison of approaches: blockchain and centralized database}
+\label{tab:central_vs_blockchain}
+\end{table}
+
+% \subsection{Примеры интеграции ПКС и блокчейн--систем}
+
+\subsection{Examples of integration of PCS and blockchain systems}
+
+% В последние годы активно исследуются различные подходы к интеграции контроллеров программно-конфигурируемых сетей (ПКС) с блокчейн--системами. Эти исследования показывают, что объединение гибкости и управляемости ПКС с надежностью и безопасностью блокчейна может значительно повысить эффективность и устойчивость сетей. Примеры успешной интеграции включают использование контроллера Ryu с блокчейном Ethereum, контроллера POX с Ethereum и ONOS с Multichain. Основные аспекты таких интеграций, включая используемый контроллер, способ построения топологии и блокчейн--технологию, представлены в таблице ниже.
+In recent years, various approaches to the integration of software-configurable network controllers (PCS) with blockchain systems have been actively explored. These studies show that combining the flexibility and manageability of PCS with the reliability and security of the blockchain can significantly improve the efficiency and stability of networks. Examples of successful integration include using the Ryu controller with the Ethereum blockchain, the POX controller with Ethereum, and ONOS with Multichain. The main aspects of such integrations, including the controller used, the way the topology is built, and the blockchain technology, are presented in the table below.
+
+% \begin{table}[hbtp]
+% \centering
+% \begin{tabularx}{\linewidth}{|X|X|X|X|X|}
+% \hline
+% & \textbf{1. A. Rahman, Md. Jahidul Islam} & \textbf{2. Praveen Fernando, Jin Wei} & \textbf{3. P.K. Sharma, S. Singh, S. Jeong, J.H. Park} & \textbf{4. S. Boukria, M. Geurroumi, I. Romdhani} \\
+% \hline
+% Контроллер & Ryu & Ryu & POX & ONOS \\
+% \hline
+% Построение топологии & Mininet & Mininet & Mininet & Mininet \\
+% \hline
+% Тип блокчейна & Ethereum & Ethereum & Ethereum & Multichain \\
+% \hline
+% \end{tabularx}
+% \caption{Примеры интеграции контроллеров ПКС и блокчейн--систем}
+% \label{pks_blockchains}
+% \end{table}
+
+\begin{table}[http]
+\centering
+\begin{tabularx}{\linewidth}{|X|X|X|X|X|}
+\hline
+& \textbf{1. A. Rahman, Md. Nashidul Islam} & \textbf{2. Praveen Fernando, JinWei} & \textbf{3. P.K. Sharma, S. Singh, S. Jang, J.H. Park} & \textbf{4. S. Book ra, M. Geurroumi, I. Romdhani} \\
+\hline
+Controller & Ryu & Ryu & POX & ON \\
+\hline
+Building a Topology & Mininet & Mininet & Mininet & Mininet \\
+\hline
+Type of Blockchain & Ethereum & Ethereum & Ethereum & Multichain \\
+\hline
+\end{tabularx}
+\caption{Examples of integration of PC controllers and blockchain systems}
+\label{pks_blockchain}
+\end{table}
+
+% Из таблицы видно, что Mininet часто используется для построения топологии, а Ethereum является популярной блокчейн--технологией благодаря своей поддержке смарт-контрактов и широкому распространению. Однако, в зависимости от конкретных требований проекта, могут использоваться и другие комбинации контроллеров и блокчейн--систем. Например, интеграция с ONOS и Multichain может быть предпочтительной для корпоративных сетей, требующих высокого уровня безопасности и контроля доступа.
+The table shows that Mini net is often used to build a topology, and Ethereum is a popular blockchain technology due to its support for smart contracts and wide distribution. However, depending on the specific requirements of the project, other combinations of controllers and blockchain systems can be used. For example, integration with ONOS and Multichain may be preferable for corporate networks that require a high level of security and access control.
+
+% \subsection{Алгоритмы консенсуса}
+% Результаты обзора алгоритмов консенсуса представлены в таблице \ref{tab:consensus_table}.  
+% В процессе анализа различных алгоритмов консенсуса для блокчейн--приложений, используемых в сетевых контроллерах SDN, алгоритм Tendermint выделился как наиболее подходящий вариант для достижения целей данного исследования. Одним из ключевых преимуществ Tendermint является его асинхронная модель работы, которая обеспечивает устойчивость системы в условиях высокой сетевой нагрузки и нестабильности, что критически важно для приложений в сетевых контроллерах RunOS. Также алгоритм  способен противостоять до 1/3 вредоносных узлов, обеспечивая надежность и безопасность в сетевых условиях с возможными атаками.
+
+\subsection{Consensus algorithms}
+The results of the review of consensus algorithms are presented in the table \ref{tab:consensus_table}.  
+In the process of analyzing various consensus algorithms for blockchain applications used in SDN network controllers, the Tendermint algorithm stood out as the most suitable option to achieve the goals of this study. One of the key advantages of Tender mint is its asynchronous operation model, which ensures the stability of the system in conditions of high network load and instability, which is critically important for applications in RunOS network controllers. The algorithm is also able to withstand up to 1/3 of malicious nodes, ensuring reliability and security in network conditions with possible attacks.
+
+\begin{table*}[hbtp]
+    \centering
+    \begin{tabularx}{\linewidth}{|X|X|X|X|X|X|} \hline 
+         &  PoW&  PoS&  PBFT&  Tendermint& Hashgraph\\ \hline 
+         Синхрони- зация&  Слабая&  Слабая&  Слабая&  Асинх.& Асинх.\\ \hline
+         Византий- ская устойчивость&  51\%&  51\%&  $1/3$&  $1/3$& $1/3$\\ \hline 
+         Масштаби- руемость по числу валидаторов &  Высокая &  Высокая &  Низкая &  Средняя & Низкая\\ \hline 
+         Масштаби- руемость по числу транзакций &  Низкая&  Зависит от реализации &  Высокая &  Высокая & Высокая\\ \hline
+         Пропускная способность&  Низкая&  Средняя / Высокая &  Высокая&  Высокая& Высокая\\ \hline 
+         Завершение
+         транзакций&  Вероятно- стная за 10 минут &  Несколько секунд&  1-3 сек.&  100мс--3 сек.& Вероят- ностно за несколько секунд\\ \hline
+    \end{tabularx}
+    \caption{Сравнение алгоритмов консенсуса}
+    \label{tab:consensus_table}
+\end{table*}
+
+% Масштабируемость и пропускная способность Tendermint делают его подходящим для использования в высоконагруженных SDN--приложениях, где требуется быстрая обработка и надежное хранение данных. Кроме того, Tendermint обеспечивает быстрое завершение транзакций, что критически важно для поддержания непрерывности процессов в реальных сценариях использования. 
+Tendermint's scalability and throughput make it suitable for use in high-load SDN applications where fast processing and reliable data storage are required. In addition, Tender mint provides fast transaction completion, which is critical to maintaining process continuity in real-world use cases.
+
+% \subsection{Survey Conclusion}
+% В контексте данной работы, где важны как гибкость настройки уровня доступа, так и высокая пропускная способность для поддержки эффективной работы сетевых приложений, Tendermint (вместе со средствами блокчейн--разработки Cosmos) является предпочтительным выбором. Эти аспекты делают его подходящей платформой для разработки и внедрения блокчейн--приложений, особенно в условиях, где требуются как масштабируемость, так и частная операционная среда. 
+
+% Данная работа опирается на гарантии безопасности и отказоустойчивости алгоритма консенсуса Tendermint и библиотеки для создания блокчейнов Cosmos SDK.
+
+\subsection{Survey Conclusion}
+In the context of this work, where both the flexibility of setting the access level and high bandwidth are important to support the efficient operation of network applications, Tendermint (together with the Cosmos blockchain development tools) is the preferred choice. These aspects make it a suitable platform for the development and implementation of blockchain applications, especially in environments where both scalability and a private operating environment are required. 
+
+This work is based on the guarantees of security and fault tolerance of the Tendermint consensus algorithm and the Cosmos SDK library for creating blockchains.
+
+% \begin{figure*}[htbp]
+% \centerline{\includegraphics[width=16cm]{shibaev_1.png}}
+% \caption{RSSI in the Living Room}
+% \label{fig1}
+% \end{figure*}
+
+% \begin{figure*}[htbp]
+% \centerline{\includegraphics[width=16cm]{shibaev_1.png}}
+% \caption{RSSI in the office room}
+% \label{fig2}
+% \end{figure*}
+
+% \section{Устройство блокчейн--хранилища и приложения для контроллера}
+% \subsection{Архитектура блокчейн--приложения}
+% Приложение для блокчейна RunOS следует модульной архитектуре Cosmos SDK, организованной в несколько ключевых компонентов, которые являются общими для блокчейн--приложений.  Наиболее важные из них представлены на рисунке \ref{app_arch}. 
+% \begin{figure}[hbtp]
+%     \centering
+%     \includegraphics[width=1.1\linewidth]{images/app_arch.png}
+%     \caption{Архитектура блокчейн--приложения}
+%     \label{app_arch}
+% \end{figure}
+% Собственно приложение (app) содержит основную логику и параметры для блокчейн--приложения. Здесь  реализована основная функциональность блокчейна.
+% Модуль команд включает инструменты командной строки (Comand Line Interface, CLI) для взаимодействия с блокчейном. Существуют директории для демона блокчейна (RunOS chaind) и сервера REST (RunOS chaind-rest) для взаимодействия с блокчейном через HTTP--запросы.
+\section{The blockchain device--storage and applications for the controller}
+\subsection{Blockchain Application architecture}
+The RunOS blockchain application follows the modular architecture of the Cosmos SDK, organized into several key components that are common to blockchain applications.  The most important of them are shown in the figure \ref{app_arch}. 
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1.1\linewidth]{images/app_arch.png}
+\caption{Blockchain application architecture}
+    \label{app_arch}
+\end{figure}
+The actual application (app) contains the basic logic and parameters for the blockchain application. The main functionality of the blockchain is implemented here.
+The command module includes command line tools (Command Line Interface, CLI) for interacting with the blockchain. There are directories for the blockchain daemon (RunOS chain) and the REST server (RunOS chain REST) to interact with the blockchain via HTTP requests.
+
+% Модуль Protobuf содержит определения Protocol Buffers для блокчейна. Protocol Buffers --- это метод сериализации структурированных данных, часто используемый в блокчейн--приложениях для определения структуры транзакций, блоков и других данных.
+
+% Приложение L2LS хранит в блокчейн--хранилище базовую структуру данных, представленную на листинге \ref{fixed_fields}.
+
+% \begin{lstlisting}[float=htb, label=fixed_fields, caption=Структура записи\, хранимая приложением L2LS в блокчейн--хранилище]
+%  type Record struct {
+%     dpid string,
+% 	mac string,
+% 	inport string,
+% }
+% \end{lstlisting}
+
+The Protobuf module contains definitions of Protocol Buffers for the blockchain. Protocol Buffers is a method of serialization of structured data, often used in blockchain applications to determine the structure of transactions, blocks and other data.
+
+The L2 LS application stores the basic data structure presented in the listing \ref{fixed_fields} in the blockchain storage.
+
+\begin{lstlisting}[float=htb, label=fixed_fields, caption=The record stored in the blockchain]
+ type Record struct {
+    dpid string,
+	mac string,
+	import string,
+}
+\end{lstlisting}
+% Однако возможен переход к <<гибким>> нетипизированным полям для быстрого подключения произвольного приложения RunOS без реализации отдельного типа хранимых данных и перекомпиляции приложения. Данная структура данных представлена на листинге \ref{flex_fields}. Недостатком подобного подхода является отказ от контроля типов полей, что не рекомендуется авторами Tendermint в долгосрочной перспективе \cite{buchman2018latest}.
+
+However, it is possible to switch to <<flexible>> untyped fields to quickly connect an arbitrary Runas application without implementing a separate type of stored data and recompiling the application. This data structure is presented in the listing \ref{flex_fields}. The disadvantage of this approach is the rejection of field type control, which is not recommended by the Tendermint authors in the long term \cite{buchman2018latest}.
+
+\begin{lstlisting}[float=htb, label=flex_fields, caption=The structure of the flexible record]
+ type Flex Record struct {
+    Flex Data map[interface{}]interface{}
+}
+\end{lstlisting}
+
+% Модуль тестирования (testutil) предоставляет утилиты для тестирования, включая помощники для работы с хранителем (управление состоянием), симуляцией сети и генерацией образцов данных.
+
+
+% Отдельная директория содержит пользовательские модули для блокчейнов на основе Cosmos SDK. Эти модули расширяют функциональность блокчейн--приложения специфическими возможностями, такими как управление токенами, голосование или другая доменно--специфическая логика. В частности, реализован модуль configstore, предоставляющий функциональность управления конфигурацией в блокчейне. Это может включать в себя обработку параметров блокчейна, предложений по управлению или других данных конфигурации.
+The test util provides testing utilities, including assistants for working with the keeper (state management), network simulation and data sample generation.
+
+
+A separate directory contains custom modules for blockchains based on the Cosmos SDK. These modules extend the functionality of the blockchain application with specific capabilities, such as token management, voting, or other domain-specific logic. In particular, the config store module has been implemented, which provides configuration management functionality in the blockchain. This may include processing blockchain parameters, management suggestions, or other configuration data.
+
+% \subsection{Архитектура приложения для RunOS}
+
+% Заголовочный файл include/L2LearningSwitch.hpp определяет класс для L2LS, который наследуется от класса Application, указывая, что он представляет собой автономный компонент приложения в рамках более крупной системы. Класс предназначен для взаимодействия с сетевыми коммутаторами, обработки таких событий, как подключение коммутатора к сети (onSwitchUp) и инициализации приложения с необходимыми конфигурациями (init).
+
+% Класс L2LearningSwitch содержит методы для инициализации приложения, реагирования на сетевые события и закрытые члены для управления сетевыми пакетами и взаимодействиями с коммутатором.
+% Класс HostsDatabase управляет базой данных MAC--адресов хостов и связанных с ними портов на коммутаторе. Эта функциональность важна для аспекта обучения коммутатора, позволяя ему запоминать, где расположены хосты.
+
+
+% Исходный файл src/L2LearningSwitch.cc реализует функциональные возможности, объявленные в L2LearningSwitch.hpp, предоставляя логику для работы L2LS. 
+% Файл начинается с регистрации приложения L2 Learning Switch с указанием зависимостей, таких как контроллер и диспетчер коммутаторов.
+% Используются функции доступа к сети Qt (например, QNetworkAccessManager, QNetworkRequest) для взаимодействия с внешними службами или базами данных для получения и настройки информации о портах на основе MAC--адресов.
+% Метод init настраивает слушателей событий для событий, связанных с коммутатором, а метод onSwitchUp настраивает новые коммутаторы с необходимыми правилами потока для пересылки пакетов.
+% Наконец, реализована основная логика для изучения MAC--адресов и пересылки пакетов. Это включает в себя обработку входящих пакетов, обновление базы данных хостов и принятие решений о пересылке на основе полученной информации.
+\subsection{Application architecture for RunOS}
+The include/L2LearningSwitch.hpp header file defines a class for L2LS that inherits from the Application class, indicating that it is a standalone application component within a larger system. The class is designed to interact with network switches, handle events such as connecting the switch to the network (onSwitchUp) and initializing the application with the necessary configurations (init).
+
+The L2LearningSwitch class contains methods for initializing the application, responding to network events, and private members for managing network packets and interactions with the switch.
+The HostsDatabase class manages a database of MAC addresses of hosts and their associated ports on the switch. This functionality is important for the learning aspect of the switch, allowing it to remember where hosts are located.
+
+
+The src/L2LearningSwitch.cc source file implements the functionality declared in L2LearningSwitch.hpp, providing the logic for L2LS to work. 
+The file begins by registering the L2 Learning Switch application with dependencies such as the controller and switch manager.
+The Qt network access functions (for example, QNetworkAccessManager, QNetworkRequest) are used to interact with external services or databases to obtain and configure port information based on MAC addresses.
+The init method configures event listeners for switch-related events, and the onSwitchUp method configures new switches with the necessary flow rules for packet forwarding.
+Finally, the basic logic for studying MAC addresses and packet forwarding has been implemented. This includes processing incoming packets, updating the host database, and making forwarding decisions based on the information received.
+% \section{Экспериментальные исследования}
+% Для того, чтобы оценить производительность блокчейн--хранилища на экспериментальном стенде, произведена серия экспериментов. 
+
+% \subsection{Описание экспериментального стенда}
+% Архитектура экспериментального стенда представлена на рисунке \ref{experimental_stand}.  Блокчейн--приложение развернуто в $16$ экземплярах на отдельных виртуальных машинах. На каждой из машин установлена ОС Ubuntu 22.04 и Golang 1.21. Каждая из виртуальных машин имеет 2 ядра и 4 Гб оперативной памяти. Виртуальные машины dlt01--dlt04 запущены на кластере с процессором Intel Xeon E5645. Виртуальные машины dlt04--dlt16 запущены на кластере с процессором Intel Xeon E5-2630 v3. Блокчейн--приложение скомпилировано с использованием Cosmos SDK версии v0.50. Также присутствует экземпляр сетевого контроллера RunOS, на котором запущено приложение L2 Learning Switch, написанное на языке C++. Экземпляр RunOS взаимодействует с OpenvSwitch Mininet v2.2.2. Mininet --- ПО для разворачивания виртуальных сетей \cite{mininet}. Код блокчейн--приложения представлен к открытом доступе \cite{github_blockchain}. 
+% Для того, чтобы обеспечить совместимость приложений, на языке Go написан REST API сервер, к которому обращается L2 Learning Switch. В свою
+% очередь, сервер направляет запросы к gRPC--узлу блокчейна. В блокчейне
+% хранятся кортежи вида $(dp\_id, eth\_addr, port)$. Произведены тестовые
+% запуски, которые продемонстрировали совместимость и корректную работу
+% компонентов стенда.
+
+% Первоначальное развертывание блокчейн--сети выполнялось с помощью Ansible--скриптов. Ansible --- система управления конфигурациями машин, написанная на языке программирования Python3, реализующая часть подходов класса <<инфраструктура как код>> (<<infrastructure as a code>>) 
+
+\section{Experimental studies}
+In order to evaluate the performance of the blockchain storage at the experimental stand, a series of experiments were performed. 
+
+\subsection{Description of the experimental stand}
+The architecture of the experimental stand is shown in the figure \ref{experimental_stand}.  The blockchain application is deployed in $16$ instances on separate virtual machines. Each of the machines has Ubuntu 22.04 and Golang 1.21 OS installed. Each of the virtual machines has 2 cores and 4 GB of RAM. dlt01--dlt04 virtual machines are running on a cluster with an Intel Xeon E5645 processor. dlt04--dlt16 virtual machines are running on a cluster with an Intel Xeon E5-2630 v3 processor. Blockchain--the application is compiled using the Cosmos SDK version v0.50. There is also an instance of the RunOS network controller running the L2 Learning Switch application written in C++. The RunOS instance interacts with OpenvSwitch Mininet v2.2.2. Mininet --- SOFTWARE for deploying virtual networks \cite{mininet}. The code of the blockchain application is publicly available \cite{github_blockchain}. 
+In order to ensure application compatibility, a REST API server is written in the Go language, which is accessed by the L2 Learning Switch. In
+turn, the server sends requests to the gRPC node of the blockchain. On the blockchain
+tuples of the form $(dp\_id, eth\_addr, port)$ are stored. Test
+runs were carried out, which demonstrated the compatibility and correct operation
+of the stand components.
+
+The initial deployment of the blockchain network was performed using Ansible scripts. Ansible is a machine configuration management system written in the Python3 programming language that implements part of the approaches of the <<infrastructure as a code>> class (<<infrastructure as a code>>) \cite{ansible}.
+% \begin{figure*}[htbp]
+% \centerline{\includegraphics[width=16cm]{shibaev_1.png}}
+% \caption{RSSI in the office room}
+% \label{fig2}
+% \end{figure*}
+
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=8cm]{images/runos_blockchain.png}
+%     \caption{Схема экспериментального стенда}
+%     \label{experimental_stand}
+% \end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=8cm]{images/runos_blockchain.png}
+    \caption{The scheme of the experimental stand}
+    \label{experimental_stand}
+\end{figure}
+
+
+% \subsection{Цели экспериментального исследования}
+% Проводится три эксперимента со следующими целями:
+% \begin{enumerate}
+%     \item[{1)}] сравнить производительность хранилища на основе Redis и блокчейн--хранилища при различном числе узлов;
+%     \item[{2)}] собрать эмпирические данные для выявления зависимости пропускной способности сети и доли отклоненных транзакций от конфигурации алгоритма консенсуса и суммарного потока транзакций, поступающих в сеть;
+%     \item[{3)}] собрать эмпирические данные для выявления зависимости пропускной способности сети и доли отклоненных транзакций от среднего размера транзакции в потоке и суммарного потока транзакций, поступающих в сеть.
+% \end{enumerate}
+
+\subsection{Objectives of the experimental study}
+Three experiments are being conducted with the following goals:
+\begin{enumerate}
+    \item[{1)}] compare the performance of Redis-based storage and blockchain storage with different number of nodes;
+    \item[{2)}] collect empirical data to identify the dependence of network bandwidth and the proportion of rejected transactions on the configuration of the consensus algorithm and the total flow of transactions entering the network;
+    \item[{3)}] collect empirical data to identify the dependence of network bandwidth and the proportion of rejected transactions on the average transaction size in the stream and the total flow of transactions entering the network.
+\end{enumerate}
+
+% \subsection{Методика экспериментального исследования}
+%  Во всех экспериментах для создания транзакций на запись использовалась утилита на основе tm-load-test \cite{github_tm_load_test}. Для операции чтения использовалась CLI утилита, вызывающая модуль запросов RunOS\_chaind. 
+
+% Эксперимент первого типа состоял из потока запросов на чтение запись сначала на узел Redis, затем --- на один из узлов блокчейн--сети при различном числе узлов в сети. Подавалось 10 серий по 10000000 транзакций со скоростью 10000 транзакций в секунду.
+
+% Эксперимент второго типа производился с блокчейн--сетью из 16 узлов. Исследовались три конфигурации алгоритма консенсуса. Соответственно, было три подсерии экспериментов. В каждой из подсерии сеть перезапускалась с новой конфигурацией.  Для каждого уникального набора $(C, f)$ выполнялось 10 запусков по 10000000 транзакций в каждом. 
+
+% Эксперимент третьего типа производился с блокчейн--сетью из 16 узлов, в которой алгоритм консенсуса имел лучшую конфигурацию, отобранную в предыдущем эксперименте. Запуски производились при различных средних размерах одной транзакции ($s$) и различных величинах суммарного потока транзакций ($f$), поступающих в сеть. Для каждого уникального набора $(s, f)$ выполнялось 10 запусков по 10000000 транзакций в каждом. 
+% \subsection{Результаты экспериментального исследования}
+% Данные о скорости выполнении операций чтения и записи на узле Redis и в блокчейн--сети при различном числе узлов представлены в таблице \ref{redis_vs_blockchain}. 
+
+\subsection{Experimental research methodology}
+ In all experiments, a utility based on tm-load-test \cite{github_tm_load_test} was used to create write transactions. For the read operation, a CLI utility was used that calls the RunOS\_chaind query module. 
+
+The first type of experiment consisted of a stream of read/write requests, first to a Redis node, then to one of the nodes of the blockchain network with a different number of nodes in the network. 10 series of 10000000 transactions were submitted at a rate of 10000 transactions per second.
+
+The second type of experiment was performed with a blockchain network of 16 nodes. Three configurations of the consensus algorithm were investigated. Accordingly, there were three sub-series of experiments. In each of the sub-series, the network was restarted with a new configuration.  For each unique set of $(C, f)$, 10 launches of 10000000 transactions each were performed. 
+
+The third type of experiment was performed with a blockchain network of 16 nodes, in which the consensus algorithm had the best configuration selected in the previous experiment. The launches were performed at different average sizes of a single transaction ($s$) and different values of the total transaction flow ($f$) entering the network. For each unique set of $(s, f)$, 10 launches of 10000000 transactions each were performed. 
+\subsection{The results of the experimental study}
+Data on the speed of performing read and write operations on the Redis node and in the blockchain network with a different number of nodes are presented in the table \ref{redis_vs_blockchain}.
+% \begin{table}[hbtp]
+% \centering
+% \caption{Пропускная способность блокчейн--сети при различных конфигурациях узлов}
+% \begin{tabularx}{\linewidth}{|X|X|X|X|}
+% \hline
+% \textbf{Узел} & \textbf{Чтение (шт/с)} &  \textbf{Запись (МБ/с)} \\
+% \hline
+% \textbf{Redis} &  12610   & 14290  \\
+% \hline
+% \textbf{4 узла} & 11473  &  11904 \\
+% \hline
+% \textbf{8 узлов} & 10412  &  9917 \\
+% \hline
+% \textbf{16 узлов} &  9649 &  8418 \\
+% \hline
+% \end{tabularx}
+% \label{redis_vs_blockchain}
+% \end{table}
+
+% \begin{table}[hbtp]
+% \centering
+% \caption{The bandwidth of the blockchain network with different node configurations}
+% \begin{tabularx}{\linewidth}{|X|X|X|X|}
+% \hline
+% \textbf{Node} & \textbf{Read (pcs/s)} & \textbf{Write (MB/s)} \\
+% \hline
+% \textbf{Redis} &  12610   & 14290  \\
+% \hline
+% \textbf{4 nodes} & 11473 & 11904 \\
+% \hline
+% \textbf{8 nodes} & 10412 & 9917 \\
+% \hline
+% \textbf{16 nodes} & 9649 & 8418 \\
+% \hline
+% \end{tabularx}
+% \label{redis_vs_blockchain}
+% \end{table}
+
+\begin{table}[http]
+\centering
+\caption{The bandwidth of the blockchain network with different node configurations}
+\begin{tabularx}{\linewidth}{|X|X|X|X|}
+\hline
+\textbf{Node} & \textbf{Read (pcs/s)} & \textbf{Write (MB/s)} \\
+\hline
+\textbf{Redis} &  12610   & 14290  \\
+\hline
+\textbf{4 nodes} & 11473 & 11904 \\
+\hline
+\textbf{8 nodes} & 10412 & 9917 \\
+\hline
+\textbf{16 nodes} & 9649 & 8418 \\
+\hline
+\end{tabularx}
+\label{redis_vs_blockchain}
+\end{table}
+
+% В таблице \ref{t11} представлены эмпирические данные о зависимости $T(C_i, f)$.
+
+% \begin{table}[hbtp]
+% \centering
+
+% \begin{tabularx}{\linewidth}{|X |X |X |X |X |X |X |X |X|} \hline   
+%  & \multicolumn{8}{|c|}{\textbf{Скорость генерации транзакций (шт/с)}}  \\ \hline 
+% \textbf{Конф.} & \textbf{100} & \textbf{200} & \textbf{400} & \textbf{800} & \textbf{1600} & \textbf{3200} & \textbf{6400} & \textbf{12800} \\ \hline 
+% \textbf{$C_1$ }& 92 & 136 & 252 & 472 & 816 & 224 & 320 & 640 \\ \hline 
+% \textbf{$C_2$} & 91 & 144 & 260 & 496 & 880 & 384 & 512 & 1024 \\ \hline 
+% \textbf{$C_3$}& 93 & 140 & 272 & 512 & 944 & 416 & 512 & 1024 \\ \hline
+
+% \end{tabularx}
+
+% \caption{Пропускная способность блокчейн--сети при различных конфигурациях алгоритма консенсуса}
+% \label{t11}
+% \end{table}
+The table \ref{t11} presents empirical data on the dependence of $T(C_i, f)$.
+
+\begin{table}[hbtp]
+\centering
+
+\begin{tabularx}{\linewidth}{|X |X |X |X |X |X |X |X |X|} \hline   
+ & \multicolumn{8}{|c|}{\textbf{Transaction generation rate (pcs/s)}}  \\ \hline 
+\textbf{Conf.} & \textbf{100} & \textbf{200} & \textbf{400} & \textbf{800} & \textbf{1600} & \textbf{3200} & \textbf{6400} & \textbf{12800} \\\hline 
+\textbf{$C_1$ }& 92 & 136 & 252 & 472 & 816 & 224 & 320 & 640 \\ \hline 
+\textbf{$C_2$} & 91 & 144 & 260 & 496 & 880 & 384 & 512 & 1024 \\ \hline 
+\textbf{$C_3$}& 93 & 140 & 272 & 512 & 944 & 416 & 512 & 1024 \\ \hline
+
+\end{tabularx}
+
+\caption{The bandwidth of the blockchain network with different configurations of the consensus algorithm}
+\label{t11}
+\end{table}
+
+% В таблице \ref{q1} представлены эмпирические данные о зависимости $Q(C_i, f)$.
+
+% \begin{table}[hbtp]
+% \centering
+
+% \begin{tabularx}{\linewidth}{|X |X |X |X |X |X |X |X |X|} \hline   
+%  & \multicolumn{8}{|c|}{\textbf{Скорость генерации транзакций (шт/с)}}   \\ \hline 
+% \textbf{Конф}. & \textbf{100} & \textbf{200} & \textbf{400} & \textbf{800} & \textbf{1600} & \textbf{3200} & \textbf{6400} & \textbf{12800} \\ \hline 
+% \textbf{$C_1$} & 0.08 & 0.32 & 0.37 & 0.41 & 0.49 & 0.72 & 0.93 & 0.95 \\ \hline 
+% \textbf{$C_2$} & 0.09 & \textbf{0.29} & 0.45 & 0.38 & 0.45 & \textbf{0.69} & 0.88 & \textbf{0.92} \\ \hline 
+% \textbf{$C_3$} & \textbf{0.07} & 0.30 & \textbf{0.32} & \textbf{0.36} & \textbf{0.41} & 0.71 & \textbf{0.87} & \textbf{0.92} \\ \hline
+
+% \end{tabularx}
+% \caption{Доля отклоненных транзакций  различных конфигурациях алгоритма консенсуса}
+% \label{q1}
+% \end{table}
+
+The table \ref{q1} presents empirical data on the dependence of $Q(C_i, f)$.
+
+\begin{table}[hbtp]
+\centering
+\begin{tabularx}{\linewidth}{|X |X |X |X |X |X |X |X |X|} \hline   
+ & \multicolumn{8}{|c|}{\textbf{Transaction generation rate (pcs/s)}}   \\ \hline 
+\textbf{Conf}. & \textbf{100} & \textbf{200} & \textbf{400} & \textbf{800} & \textbf{1600} & \textbf{3200} & \textbf{6400} & \textbf{12800} \\ \hline 
+\textbf{$C_1$} & 0.08 & 0.32 & 0.37 & 0.41 & 0.49 & 0.72 & 0.93 & 0.95 \\ \hline 
+\textbf{$C_2$} & 0.09 & \textbf{0.29} & 0.45 & 0.38 & 0.45 & \textbf{0.69} & 0.88 & \textbf{0.92} \\ \hline 
+\textbf{$C_3$} & \textbf{0.07} & 0.30 & \textbf{0.32} & \textbf{0.36} & \textbf{0.41} & 0.71 & \textbf{0.87} & \textbf{0.92} \\ \hline
+
+\end{tabularx}
+\caption{The percentage of rejected transactions in different configurations of the consensus algorithm}
+\label{q1}
+\end{table}
+
+
+% В таблице \ref{t2} представлены эмпирические данные о зависимости $T(s, f)$.
+
+% \begin{table}[hbtp]
+%     \centering
+%     \begin{tabularx}{\linewidth}{|X|X|X|X|X|X|X|X|X|} \hline 
+%         & \multicolumn{8}{|c|}{\textbf{Скорость генерации транзакций (шт/с)}}
+% \\ \hline 
+%          \textbf{Размер транзакции, байты} &  \textbf{100}&  \textbf{200} &  \textbf{400} &  \textbf{800} &  \textbf{1600} &  \textbf{3200} &  \textbf{6400} & \textbf{12800}
+% \\ \hline 
+%          \textbf{500} &  91&   192&  348&  776&  1504&  3008&  5696& 12160
+% \\ \hline 
+%          \textbf{1000} &  95&  170&  376&  752&  1488&  2592&  6016& 11392
+% \\ \hline 
+%          \textbf{10000} &  94&  114&  348&  704&  1504&  2944&  4544& 4608
+% \\ \hline 
+%          \textbf{100000} &  88&  148&  340&  656&  1040&  1344&  1664& 2688
+% \\ \hline 
+%          \textbf{1000000} &  93&  140&  272&  512&  944&  928&  832& 1024\\ \hline
+%     \end{tabularx}
+%     \caption{Пропускная способность блокчейн--сети при различных скоростях потока транзакций и средних размерах транзакции}
+%     \label{t2}
+% \end{table}
+
+The table \ref{t2} presents empirical data on the dependence of $T(s, f)$.
+
+\begin{table}[hbtp]
+    \centering
+    \begin{tabularx}{\linewidth}{|X|X|X|X|X|X|X|X|X|} \hline 
+        & \multicolumn{8}{|c|}{\textbf{Transaction generation rate (pcs/s)}}
+\\ \hline 
+         \textbf{Transaction size, bytes} &  \textbf{100}&  \textbf{200} &  \textbf{400} &  \textbf{800} &  \textbf{1600} &  \textbf{3200} &  \textbf{6400} & \textbf{12800}
+\\ \hline 
+         \textbf{500} &  91&   192&  348&  776&  1504&  3008&  5696& 12160
+\\ \hline 
+         \textbf{1000} &  95&  170&  376&  752&  1488&  2592&  6016& 11392
+\\ \hline 
+         \textbf{10000} &  94&  114&  348&  704&  1504&  2944&  4544& 4608
+\\ \hline 
+         \textbf{100000} &  88&  148&  340&  656&  1040&  1344&  1664& 2688
+\\ \hline 
+         \textbf{1000000} &  93&  140&  272&  512&  944&  928&  832& 1024\\ \hline
+    \end{tabularx}
+    \caption{The throughput of the blockchain network at different transaction flow rates and average transaction sizes}
+    \label{t2}
+\end{table}
+
+% В таблице \ref{q2} эмпирические данные о зависимости $Q(s, f)$.
+% \begin{table}[hbtp]
+% \centering
+% \begin{tabularx}{\linewidth}{|X |X |X |X |X |X |X |X |X|} \hline    
+%  & \multicolumn{8}{|c|}{\textbf{Скорость генерации транзакций (шт/с)}} \\ \hline 
+% \textbf{Размер транзакции, байты} & \textbf{100} & \textbf{200} & \textbf{400} & \textbf{800} & \textbf{1600} & \textbf{3200} & \textbf{6400} & \textbf{12800} \\ \hline 
+% \textbf{500} & 0.09 & 0.04 & 0.13 & 0.03 & 0.06 & 0.06 & 0.11 & 0.05 \\ \hline 
+% \textbf{1000} & 0.05 & 0.15 & 0.06 & 0.06 & 0.07 & 0.19 & 0.06 & 0.11 \\ \hline 
+% \textbf{10000} & 0.06 & 0.43 & 0.13 & 0.12 & 0.06 & 0.08 & 0.29 & 0.64 \\ \hline 
+% \textbf{100000} & 0.12 & 0.26 & 0.15 & 0.18 & 0.35 & 0.58 & 0.26 & 0.21 \\ \hline 
+% \textbf{1000000} & 0.07 & 0.30 & 0.32 & 0.36 & 0.41 & 0.71 & 0.87 & 0.92 \\ \hline
+
+% \end{tabularx}
+% \caption{Доля отклоненных транзакций при различных скоростях потока транзакций и средних размерах транзакции}
+% \label{q2}
+% \end{table}
+The table \ref{q2} contains empirical data on the dependence of $Q(s, f)$.
+\begin{table}[hbtp]
+\centering
+\begin{tabularx}{\linewidth}{|X |X |X |X |X |X |X |X |X|} \hline    
+ & \multicolumn{8}{|c|}{\textbf{Transaction generation rate (pcs/s)}} \\ \hline 
+\textbf{Transaction size, bytes} & \textbf{100} & \textbf{200} & \textbf{400} & \textbf{800} & \textbf{1600} & \textbf{3200} &\textbf{6400} & \textbf{12800} \\\hline 
+\textbf{500} & 0.09 & 0.04 & 0.13 & 0.03 & 0.06 & 0.06 & 0.11 & 0.05 \\ \hline 
+\textbf{1000} & 0.05 & 0.15 & 0.06 & 0.06 & 0.07 & 0.19 & 0.06 & 0.11 \\ \hline 
+\textbf{10000} & 0.06 & 0.43 & 0.13 & 0.12 & 0.06 & 0.08 & 0.29 & 0.64 \\ \hline 
+\textbf{100000} & 0.12 & 0.26 & 0.15 & 0.18 & 0.35 & 0.58 & 0.26 & 0.21 \\ \hline 
+\textbf{1000000} & 0.07 & 0.30 & 0.32 & 0.36 & 0.41 & 0.71 & 0.87 & 0.92 \\ \hline
+
+\end{tabularx}
+\caption{The percentage of rejected transactions at different transaction flow rates and average transaction sizes}
+\label{q2}
+\end{table}
+
+% На рисунке \ref{surface_plot} представлена графическая иллюстрация зависимости $Q(s,f)$.
+% \begin{figure}[hbtp]
+%     \centering
+%     \includegraphics[width=1\linewidth]{images/surface_plot.png}
+%     \caption{Аппроксимация зависимости $Q(s,f)$}
+%     \label{surface_plot}
+% \end{figure}
+
+The figure \ref{surface_plot} shows a graphical illustration of the dependence of $Q(s,f)$.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1\linewidth]{images/surface_plot.png}
+\caption{Approximation of dependence $Q(s,f)$}
+\label{surface_plot}
+\end{figure}
+
+% \section{Построение зависимости для подбора скорости потока транзакций и среднего размера транзакции в потоке}
+% Приложения для RunOS могут иметь различные требования к пропускной способности сети. Для достижения оптимальной пропускной способности без роста доли невключенных транзакций можно уменьшить размер транзакции. Напротив, если снизить скорость генерации транзакций, можно передавать транзакции большего размера. 
+% Многомерная аппроксимация на основе полученных выше данных позволяет получать значение величины $s$ при известной величине $f$ и наоборот, накладывая определенные требования по качеству $Q$. Эти соображения формально отражены в постановках задач (\ref{formula1}) и (\ref{formula2}). 
+
+% Для их приблизительного решения можно воспользоваться эмпирическими данными из таблицы \ref{t2}. По данным из таблицы производится аппроксимации методом двумерного сплайна на прямоугольной сетке. Используется реализация из пакета scipy intrepolate. Далее задается целевая функция с условием (примеры функций представлены на листинге \ref{listing1} и листинге \ref{listing2}), и с использованием пакета scipy optimize находится примерное численное решение. 
+\section{Building a dependency to match the transaction flow rate and the average transaction size in the stream}
+Applications for RunOS may have different network bandwidth requirements. To achieve optimal throughput without increasing the proportion of unconnected transactions, you can reduce the transaction size. On the contrary, if you reduce the speed of transaction generation, you can transfer larger transactions. 
+Multidimensional approximation based on the data obtained above allows us to obtain the value of $s$ at a known value of $f$ and vice versa, imposing certain quality requirements of $Q$. These considerations are formally reflected in the problem statements (\ref{formula1}) and (\ref{formula2}). 
+
+To approximate their solution, you can use empirical data from the table \ref{t2}. According to the data from the table, approximations are made using the two-dimensional spline method on a rectangular grid. The implementation from the scipy intrepolate package is used. Next, an objective function with a condition is set (examples of functions are shown in listing \ref{listing1} and listing \ref{listing2}), and an approximate numerical solution is found using the scipy optimize package.
+
+\begin{lstlisting}[float=htb, label=listing1, caption=Function for (\ref{formula1})]
+def objective(f):
+    Q_val = Q_interp(s0, f)
+    if Q_val >= Q0:
+        return -f
+    return np.inf
+    
+\end{lstlisting}
+
+\begin{lstlisting}[float=htb, label=listing2, caption=Function for (\ref{formula2})]
+def objective(s):
+    Q_val = Q_interp(s, f0)
+    if Q_val >= Q0:
+        return -s
+    return np.inf
+\end{lstlisting}
+
+% Стоит отметить, что найденное значение является референсным и должно служить отправной точкой при калибровке стенда, поэтому строгих требований на точность решения не накладывается. 
+
+% Полный код примера с построением аппроксимации и решения задач (1) и (2) можно найти в Google Collab \cite{collab}.
+It is worth noting that the found value is a reference value and should serve as a starting point for calibration of the stand, therefore, strict requirements are not imposed on the accuracy of the solution. 
+
+The full code of the example with the construction of the approximation and solution of problems (1) and (2) can be found in Google Collab\cite{collab}.
+
+% Проделанная работа позволила получить следующие результаты:
+% \begin{itemize}
+%     \item по итогам обзора терминологической и теоретической базы блокчейн--технологий выбран алгоритм консенсуса Tendermint;
+%     \item исходя из специфики предметной области, выполнена постановка двух независимых математических задач ((\ref{formula1}) и (\ref{formula2})); % (вторую получить гораздо сложнее, т.к. рассматриваемая задача имеет сильный практический уклон);
+%     \item на основе технических спецификаций RunOS и Tendermint  разработано блокчейн–приложение для хранения произвольных данных приложениями контроллера RunOS;
+%     \item на разработанном стенде проведены эксперименты с целью исследования производительности блокчейн--сети;
+%     \item на основе анализа полученных экспериментальных результатов разработан метод приблизительного решения поставленных математических задач ((\ref{formula1}) и (\ref{formula2})), который основан на сплайн--аппроксимации. 
+% \end{itemize}
+
+% Алгоритм консенсуса Tendermint показал устойчивость к экспоненциальному росту потока транзакций при среднем размере этих транзакций до 10000 байт. При этом, наиболее устойчивой по доле отклоненных транзакций конфигурацией является конфигурация $C_3$ (скорость передачи транзакций 5 Мб/c, 5 постоянных соединений, интервал голосования 10 c). Она может применяться в приложениях, которые генерируют до
+% 3200 транзакций в секунду при размере транзакций до 1МБ.  Эту конфигурацию следует использовать как опорную в дальнейших исследованиях. 
+
+Проделанная работа позволила получить следующие результаты:
+\begin{itemize}
+    \item по итогам обзора терминологической и теоретической базы блокчейн--технологий выбран алгоритм консенсуса Tendermint;
+    \item исходя из специфики предметной области, выполнена постановка двух независимых математических задач ((\ref{formula1}) и (\ref{formula2})); % (вторую получить гораздо сложнее, т.к. рассматриваемая задача имеет сильный практический уклон);
+    \item на основе технических спецификаций RunOS и Tendermint  разработано блокчейн–приложение для хранения произвольных данных приложениями контроллера RunOS;
+    \item на разработанном стенде проведены эксперименты с целью исследования производительности блокчейн--сети;
+    \item на основе анализа полученных экспериментальных результатов разработан метод приблизительного решения поставленных математических задач ((\ref{formula1}) и (\ref{formula2})), который основан на сплайн--аппроксимации. 
+\end{itemize}
+
+Алгоритм консенсуса Tendermint показал устойчивость к экспоненциальному росту потока транзакций при среднем размере этих транзакций до 10000 байт. При этом, наиболее устойчивой по доле отклоненных транзакций конфигурацией является конфигурация $C_3$ (скорость передачи транзакций 5 Мб/c, 5 постоянных соединений, интервал голосования 10 c). Она может применяться в приложениях, которые генерируют до
+3200 транзакций в секунду при размере транзакций до 1МБ.  Эту конфигурацию следует использовать как опорную в дальнейших исследованиях. 
+
+
+\begin{thebibliography}{00}
+\bibitem{wang2018moca} Z. Wang, "MOCA: a scalable consensus algorithm based on cellular automata," \textit{2018 IEEE 9th International Conference on Software Engineering and Service Science (ICSESS)}, pp. 314-318, 2018.
+
+\bibitem{hedera2024decentralization} Hedera, "Decentralization of the Hedera Mainnet: Consensus Node Hosting and Stake Distribution," 2024. [Online]. Available: https://hedera.com/blog/decentralization-of-the-hedera-mainnet-consensus-node-hosting-and-stake-distribution. [Accessed: 10-May-2024].
+
+\bibitem{bitaps_website} Bitaps, "Bitaps: Blockchain Explorer & Wallet," [Online]. Available: https://bitaps.com/. [Accessed: 10-May-2024].
+
+\bibitem{ethereum_patricia_trie} K. Jezek, "Ethereum Data Structures," \textit{arXiv preprint arXiv:2108.05513}, 2021.
+
+\bibitem{psi} В. О. Писковский and П. П. Шибаев, "Блокчейн-хранилище для контроллера ПКС Runos: концепция и архитектура," \textit{ПРОГРАММНЫЕ СИСТЕМЫ И ИНСТРУМЕНТЫ Тематический сборник № 23}, vol. 23, pp. 69-76, 2023.
+
+\bibitem{tikhon} П. П. Шибаев and В. О. Писковский, "Об эффективности хранения конфигураций в блокчейн хранилище контроллера ПКС Runos," \textit{Тезисы докладов научной конференции "Тихоновские чтения"}, pp. 87, 2023.
+
+\bibitem{multi} В. О. Писковский and П. П. Шибаев, "Об эффективности использования приватных блокчейнов для хранения конфигураций на примере блокчейн-приложения для сетевого контроллера RUNOS," \textit{Материалы XVI Всероссийской Мультиконференции по Проблемам Управления "Управление в распределенных и сетевых системах"}, vol. 2, pp. 203-206, 2023.
+
+\bibitem{lomonosov_reading_2023} П. П. Шибаев and В. О. Писковский, "Об эффективности использования приватных блокчейнов для хранения конфигураций на примере блокчейн–приложения для сетевого контроллера RUNOS," \textit{Ломоносовские чтения-2023: научная конференция, факультет ВМК МГУ имени М.В.Ломоносова. Тезисы докладов}, pp. 59-60, 2023.
+
+\bibitem{costan2016intel} V. Costan and S. Devadas, "Intel SGX explained," \textit{Cryptology ePrint Archive}, 2016.
+
+\bibitem{pashkov} В. Н. Пашков, "Разработка высокодоступной платформы управления для программно-конфигурируемых сетей," \textit{Материалы XIX Международной конференции по вычислительной механике и современным прикладным программным системам (ВМСППС'2015)}, pp. 169-171, 2015.
+
+\bibitem{auth1} Md A. Rahman and Md Z. Islam, "A hybrid clustering technique combining a novel genetic algorithm with K-Means," School of Computing and Mathematics, 2014.
+
+\bibitem{auth2} P. Fernando and J. Wei, "Blockchain-Powered Software Defined Network-Enabled Networking Infrastructure for Cloud Management," \textit{2020 IEEE 17th Annual Consumer Communications & Networking Conference (CCNC)}, 2020.
+
+\bibitem{auth3} P. K. Sharma, S. Singh, Y. S. Jeong, and J. H. Park, "DistBlockNet: A Distributed Blockchains-Based Secure SDN Architecture for IoT Networks," \textit{IEEE Communications Magazine}, vol. 55, no. 9, pp. 78-85, 2017.
+
+\bibitem{auth4} S. Boukria, M. Guerroumi, and I. Romdhani, "BCFR: Blockchain-based Controller Against False Flow Rule Injection in SDN," \textit{2019 IEEE Symposium on Computers and Communications (ISCC)}, 2019.
+
+\bibitem{hyperledger} C. Cachin, "Architecture of the Hyperledger Blockchain Fabric," \textit{IBM Research - Zurich}, 2016.
+
+\bibitem{cosmos} J. Kwon and E. Buchman, "Cosmos Whitepaper," 2020.
+
+\bibitem{buterin2013ethereum} V. Buterin, "Ethereum white paper," \textit{GitHub repository}, vol. 1, pp. 22-23, 2013.
+
+\bibitem{baird2016swirlds} L. Baird, "The swirlds hashgraph consensus algorithm: Fair, fast, byzantine fault tolerance," \textit{Swirlds Tech Reports SWIRLDS-TR-2016-01}, vol. 34, pp. 9-11, 2016.
+
+\bibitem{hashgraph} M. Alahmad, I. Alshaikhli, A. Alkandari, A. Alshehab, M. R. Islam, and M. Alnasheet, "INFLUENCE OF HEDERA HASHGRAPH OVER BLOCKCHAIN," \textit{Journal of Engineering Science and Technology}, School of Engineering, Taylor’s University, 2022.
+
+\bibitem{barbara} M. Castro and B. Liskov, "Practical byzantine fault tolerance," \textit{OsDI}, vol. 99, no. 1999, pp. 173-186, 1999.
+
+\bibitem{schaaf2021analysis} P. Schaaf, F. Rezabek, and H. Kinkelin, "Analysis of Proof of Stake flavors with regards to The Scalability Trilemma," \textit{Network Architectures and Services}, 2021.
+
+\bibitem{dpos} M. Syed and Z. Ul Abadin, "A Pattern for Proof of Stake Consensus Algorithm in Blockchain," \textit{Proceedings of the 27th European Conference on Pattern Languages of Programs}, pp. 1-5, 2022.
+
+\bibitem{ppcoin} S. King and S. Nadal, "Ppcoin: Peer-to-peer crypto-currency with proof-of-stake," \textit{self-published paper}, vol. 19, no. 1, 2012.
+
+\bibitem{poet} L. Chen, L. Xu, N. Shah, Z. Gao, Y. Lu, and W. Shi, "On security analysis of proof-of-elapsed-time (poet)," \textit{Stabilization, Safety, and Security of Distributed Systems: 19th International Symposium, SSS 2017, Boston, MA, USA, November 5--8, 2017, Proceedings 19}, pp. 282-297, 2017.
+
+\bibitem{gervais2016security} A. Gervais, G. O. Karame, K. Wüst, V. Glykantzis, H. Ritzdorf, and S. Capkun, "On the security and performance of proof of work blockchains," \textit{Proceedings of the 2016 ACM SIGSAC conference on computer and communications security}, pp. 3-16, 2016.
+
+\bibitem{nakamoto2008bitcoin} S. Nakamoto, "Bitcoin: A peer-to-peer electronic cash system," 2008.
+
+\bibitem{merkle1979secrecy} R. C. Merkle, "Secrecy, authentication, and public key systems," Stanford University, 1979.
+
+\bibitem{zhai2019research} S. Zhai, Y. Yang, J. Li, C. Qiu, and J. Zhao, "Research on the Application of Cryptography on the Blockchain," \textit{Journal of Physics: Conference Series}, vol. 1168, no. 1, 2019.
+
+\bibitem{wang2003peer} C. Wang and B. Li, "Peer-to-peer overlay networks: A survey," \textit{Department of Computer Science, The Hong Kong University of Science and Technology, Hong Kong}, vol. 9, 2003.
+
+\bibitem{cason2021design} D. Cason, E. Fynn, N. Milosevic, Z. Milosevic, E. Buchman, and F. Pedone, "The design, architecture and performance of the tendermint blockchain network," \textit{2021 40th International Symposium on Reliable Distributed Systems (SRDS)}, pp. 23-33, 2021.
+
+\bibitem{buchman2016tendermint} E. Buchman, "Tendermint: Byzantine fault tolerance in the age of blockchains," University of Guelph, 2016.
+
+\bibitem{amoussou2018dissecting} Y. Amoussou-Guenou, A. Del Pozzo, M. Potop-Butucaru, and S. Tucci-Piergiovanni, "Dissecting tendermint," \textit{arXiv preprint arXiv:1809.09858}, 2018.
+
+\bibitem{buchman2018latest} E. Buchman, J. Kwon, and Z. Milosevic, "The latest gossip on BFT consensus," \textit{arXiv preprint arXiv:1807.04938}, 2018.
+
+\bibitem{kwon2014tendermint} J. Kwon, "Tendermint: Consensus without mining," \textit{Draft v. 0.6, fall}, vol. 1, no. 11, pp. 1-11, 2014.
+
+\bibitem{amoussou2018correctness} Y. Amoussou-Guenou, A. Del Pozzo, M. Potop-Butucaru, and S. Tucci-Piergiovanni, "Correctness and fairness of tendermint-core blockchains," \textit{arXiv preprint arXiv:1805.08429}, 2018.
+
+\bibitem{cosmos_docs} Cosmos SDK, "Cosmos SDK documentation: Cosmos SDK," [Online]. Available: https://docs.cosmos.network/main/.
+
+\bibitem{tendermint_docs} Tendermint, "Tendermint," [Online]. Available: https://docs.tendermint.com/.
+
+\bibitem{sunyaev_2020} A. Sunyaev, "Distributed Ledger Technology," \textit{Internet Computing}, pp. 265-299, 2020.
+
+\end{thebibliography}
+
+
+\end{document}

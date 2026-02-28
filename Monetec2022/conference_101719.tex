@@ -1,0 +1,367 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+
+%Russian-specific packages
+%--------------------------------------
+% \usepackage{cmap}					% поиск в PDF
+% \usepackage[T2A]{fontenc}			% кодировка
+% \usepackage[utf8]{inputenc}
+% \usepackage[english,russian]{babel}
+% \usepackage[T2A]{fontenc}
+% \usepackage[utf8]{inputenc}
+% \usepackage[russian]{babel}
+%--------------------------------------
+\newcounter{inlineequation}
+\setcounter{inlineequation}{0}
+\renewcommand{\theinlineequation}{(\Roman{inlineequation})}
+
+\newcommand{\inlineeq}[1]{\refstepcounter{inlineequation}\theinlineequation\ \(#1\)}
+
+\begin{document}
+
+\title{
+Wi-Fi sensing Human Detection with Kolmogorov-Wiener Filter and Gated Recurrent Neural Networks}
+% *\\
+% {\footnotesize \textsuperscript{*}Note: Sub-titles are not captured in Xplore and
+% should not be used}
+% \thanks{Identify applicable funding agency here. If none, delete this.}
+% }
+
+% \author{\IEEEauthorblockN{Pavel Shibaev\IEEEauthorrefmark{1}}
+% % \IEEEauthorblockA{
+% % pshibaev@lvk.cs.msu.ru}
+
+% \and
+% \IEEEauthorblockN{Andrey Chupakhin\IEEEauthorrefmark{1}}
+% % \IEEEauthorblockA{
+% % andrewchup@lvk.cs.msu.ru}
+% \\
+
+% \IEEEauthorblockA{
+% \IEEEauthorrefmark{1}Institution1
+%     \\\{1, 4\}@abc.com}
+% }
+\author{
+\IEEEauthorblockN{Pavel Shibaev\IEEEauthorrefmark{1}, pshibaev@lvk.cs.msu.ru,}
+\IEEEauthorblockN{Andrei Chupakhin\IEEEauthorrefmark{1}, andrewchup@lvk.cs.msu.ru,}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}\textit{Lomonosov Moscow State University, }\\
+\textit{Computational Mathematics and Cybernetics Department,}\\
+ Moscow, Russia \\}
+}
+
+\maketitle
+
+% \textit{Lomonosov Moscow State University}\\
+% Moscow, Russia
+\begin{abstract}
+Using Received Signal Strength Indicator (RSSI) values to detect human presence is a well-known Wi-Fi sensing technique. In this paper, an overview of existing algorithms solving the problem is considered. Two new techniques based on the discrete Kolmogorov-Wiener filter and the gated recurrent unit neural network are proposed. Human detection experiment results are presented along with algorithms' accuracy analysis.
+
+\end{abstract}
+
+\begin{IEEEkeywords}
+Wi-Fi-sensing, human detection, Kolmogorov-Wiener filter, gated recurrent neural network
+\end{IEEEkeywords}
+
+\section{Introduction}
+Wi-Fi sensing is based on the use of Wi-Fi devices to recognize people's activity by identifying deviations and features in various characteristics of the Wi-Fi signal. The technology is especially relevant on the eve of the new Wi-Fi standard, which is focused on the active development of Wi-Fi networks for the Internet of Things. Wi-Fi sensing technologies can be used in the field of transport, household security, healthcare and other areas of life.
+
+With the development of Wi-Fi technology, in particular, with the improvement of the hardware of access points, it became possible to use Wi-Fi access points as locators. The simplest and most common method of determining the presence of a person near a Wi-Fi access point is based on a detection of changes in the RSSI. Various algorithms have been already proposed to solve the problem of detection changes in the RSSI, but not all of them work with acceptable accuracy.
+
+The relevance of this work is due to the active development of Wi-Fi technologies as a part of the movement towards the latest standard, 802.11 (WiFi-7) \cite{b1}. Currently, the Wireless Broadband Alliance has developed a document \cite{b3} reflecting the current state and problems of Wi-Fi scanning technologies.
+ 
+
+\section{Problem Statement}
+The goal is to develop an algorithm for determining the presence of a person by detecting changes in RSSI values (an indicator of the level of the received signal) received from a Wi-Fi access point. There is a vector of RSSI $r_{train} = [r_1, r_2, ..., r_n]$ with values collected at regular intervals, and a vector of labels $y_{train} = [y_1, y_2, ..., y_n]$. The value of the label $1$ corresponds to the presence of a person, $0$ -- absence. It's required to find an algorithm $A(r)$, which should be trained on the data (optionally, this data is cleaned from the noise). The algorithm, receiving new unlabeled data $r_{input}$, tries to determine the presence of a person. The result is a vector $y_{out}$. It's required to maximize the accuracy score, which is the percentage of samples that have all their labels classified correctly, as well as minimize the number of Type I and Type II errors.
+
+
+\section{Related Works}
+The following criteria were used for survey of the algorithms:
+\begin{itemize}
+    \item algorithm class (for example, a statistical filter or a machine learning algorithm)
+    \item presence of a special noise elimination method in the algorithm/combination of the considered algorithm
+    \item accuracy of the considered algorithm
+    \item equipment required for the experiment
+    \item type and dimensions of the room in which the experiment was performed
+\end{itemize}
+
+
+\subsection{General approaches}
+There are two approaches to Wi-Fi sensing. The first is based on the RSSI, and the second is based on information about the state of the communication channel -- Channel State Information (CSI). Both approaches are based on a similar principle. When a person passes between Wi-Fi devices, the RSSI or CSI changes.
+The RSSI level is a physical quantity that characterizes the full power of the signal received by the Wi-Fi device \cite{b4}. The measurement takes place on a logarithmic scale in dBm (decibels relative to $1$ milliwatt). This indicator can be obtained from almost all devices that work with Wi-Fi. Each Wi-Fi card manufacturer makes its own formula for determining RSSI. The general formula is usually written as follows:
+\begin{equation}
+    P_d = P_0 - 10n\log_{10}(\frac{d}{d_0}))\label{eq1}
+\end{equation}
+
+where: $d$ is the distance to the signal source in meters, $d_0$ is the distance in meters from the signal source to the point where the RSSI measurement takes place, $n$ is the coefficient for the middle point in which the measurement takes place, which is a dimensionless quantity, calculated empirically, $P_d$ is the desired RSSI indicator.
+
+A very significant physical factor that makes it possible to detect a person using RSSI is the absorption coefficient of the human body. It is close to the coefficient of water absorption (due to the fact that the human body is mainly composed of water) and differs from the coefficient of, for example, walls and furniture \cite{b4}. For reference, an approximate RSSI absorption values are presented in the Table~\ref{tab1}.
+\begin{table}[htbp]
+\caption{RSSI Absorption Values for Materials}
+\begin{center}
+\begin{tabular}{|c|c|}
+\hline
+
+\hline
+\textbf{Material}& \textbf{Absorption, dBm}   \\
+Plasterboard & 3--5 \\
+\hline
+Glass door, metal frame & 6\\
+\hline
+Metal door & 6-10 \\
+\hline
+Glass window & 3 \\
+\hline
+Block wall & 6-15 \\
+\hline
+Concrete wall & 4-6 \\
+\hline
+% \multicolumn{4}{l}{$^{\mathrm{a}}$Sample of a Table footnote.}
+\end{tabular}
+\label{tab1}
+\end{center}
+\end{table}
+
+
+For comparison, the absorption value for the human body is approximately 9-30 dBm\cite{b5}, which approximately corresponds to the absorption value for water 15-20 dBm \cite{b6}. 
+
+The essence of the CSI-based approach is also worth mentioning. To establish a Wi-Fi connection, MIMO technology (Multiple Input Multiple Output) is often used. The essence of the method lies in increasing the bandwidth of the communication channel due to data transmission via a system of several antennas. In this case, one can set a matrix to describe the connection state in the case when the transmitting device has a composite antenna of $M$ cells, and the receiving device has $N$ cells. When transmitting data, the $j$-th cell of the transmitter transmits to the $i$-th cell of the receiver ($k \in 1, ..., M; j \in 1, ..., N$). The element of the CSI matrix $H = [h_{kj}] = [a_{kj} + b_{kj}i]$ characterizes the state of data transmission from the $j$-th cell of the transmitter to the $k$-th cell of the receiver. 
+
+\subsection{RSSI-based Approaches} \label{AA}
+To solve the problem of determining the presence of a person according to RSSI data, algorithms that are of a statistical nature are often used. For example, the Kalman filter \cite{b7} with subsequent estimation of variance allows one to achieve accuracy of $95\%$. The experiment from this paper was conducted in a small room $3$m x $3$m using three Wireless Sensor Network (WSN) nodes. 
+A hybrid statistical approach based on a combination of expectation and variance estimates without noise control was used \cite{b8}. The experiment was conducted in the halls of the university. The achieved accuracy exceeded $90\%$.
+With the help of special Zigbee modules (used for low-consumption wireless communication) and an algorithm based on moving averages \cite{b9}, it was possible to achieve $100\%$ accuracy in laboratory conditions.
+The probabilistic algorithm based on MRF (Markov random fields) \cite{b10} achieved an accuracy of $86\%$ in a large room with an area of $150$ m\textsuperscript{2}. The study used a Chipcon $1100$ wireless communication board.
+
+It is also possible to use machine learning algorithms. The approach based on the complicated k-means method allowed to achieve an accuracy of $94\%$ [11]. The experiment was carried out in a room of $18$m x $18$m using a TelosB board.  
+
+\subsection{Survey Conclusion}
+Thus, the most frequent approach to solving the problem under consideration is based on the use of various statistical characteristics of the filtered RSSI time series. The best results in this category were shown by an algorithm based on the Kalman filter and an algorithm based on a combination of filters using moving averages. However, there is also an alternative group of approaches based on machine learning algorithms, which is represented in the survey by an algorithm based on $K$-means. Table \ref{tab2} presents a comparison of the considered methods according to the selected survey criteria.
+
+ \begin{table*}[htbp]
+\caption{RSSI Absorption Values for Materials}
+\begin{center}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{|c|c|c|c|c|c|}
+\hline
+
+\hline
+\textbf{Publication}& \textbf{Algorithm Type} & \textbf{Noise Filtering} & \textbf{Accuracy score} & \textbf{Hardware} & \textbf{Venue}  \\
+\hline
+Wang. H et al. [7], 2020 & Kalman filter  & Kalman Filter & $0.95$ & $3$ WSN Nodes & $3$ m by $3$ m room \\
+\hline
+Sigg. S et al. [8], 2014 & Mean and variance estimate & No & $\geq 0.9$ & Nexus One smartphone & University hall \\
+\hline
+Sntiprapan S. et al. [9], 2021 & Weighted MA & Built--in & $1$ & Zigebee & Laboratory room \\
+\hline
+Xu Ch. et al. [10], 2013 & MRF & Built--in & $0.86$ & $3$ Chipcon CC100 &  Office hall \\
+\hline
+Yuan Y. et al. [11], 2013 & K--Means & Built--in & $0.94$ & $3$ Telos B  & $18$ m by $18$ m room \\
+\hline
+
+\hline
+% \multicolumn{4}{l}{$^{\mathrm{a}}$Sample of a Table footnote.}
+\end{tabular}}
+\label{tab2}
+\end{center}
+\end{table*}
+
+
+\begin{figure*}[htbp]
+\centerline{\includegraphics[width=16cm]{shibaev_1.png}}
+\caption{RSSI in the Living Room}
+\label{fig1}
+\end{figure*}
+
+\begin{figure*}[htbp]
+\centerline{\includegraphics[width=16cm]{shibaev_1.png}}
+\caption{RSSI in the office room}
+\label{fig2}
+\end{figure*}
+
+It is proposed to consider new approaches from both categories, when choosing the algorithm to solve the considered problem. The Kolmogorov-Wiener filter is presented as a statistical algorithm, and a gated recurrent units (GRU) neural network is presented as a machine learning algorithm.
+ 
+
+\section{Proposed Algorithms}
+\subsection{Kolmogorov-Wiener Filter}
+First, it is proposed to consider the Kolmogorov-Wiener filter, which should be attributed to the first group of (statistical) approaches. The filter is a simpler analogue of the Kalman filter, successfully used to denoise signals \cite{b11}.
+
+A discrete version of the Kolmogorov-Wiener filter \cite{b12} is considered. The filter works in the following way. The measured discrete signal $w[n]$ is fed to the filter input. There is also an unknown useful signal $s[n]$. The signal is fed into the Kolmogorov-Wiener filter to get the output signal $x[n] = \sum_{i=0}^{N}a_{i}w[n-i]$, where $N$ is the number of past points (called the filter order), are the filter coefficients ${a_i}$. The filter coefficients are obtained by minimizing the mean squared error: $e[n]=x[n]-s[n], a_i=\arg \min E[e^2[n]$,
+
+To detect outliers and anomalies corresponding to the presence of a person (assuming that the noise removal was successful), the approach proposed by Frank Hampel \cite{b13} is used. The essence of the approach is as follows. Let's consider a data set $x_i$ and a sample $X_N = \{X_{(k)}\}, k \in 1, ..., N$ -- k-th order statistics. As an estimate of the median is often recommended to use $median(X_n = \frac{X_{[\frac{N}{2} + 1]} + X_{[\frac{N+1}{2}]}}{2})$. As an estimate of the Mean Absolute Deviation (MAD): $MAD(X_n) = median(|x_1 - median(X_n)|, ..., |x_n - median(X_n)|$. The value of $x$ should be considered an outlier if: $|x-median(X_n)| \geq g(N, a_N)MAD(X_N)$, where $g(N, a_N)$ is some function of the sample size $N$ and some parameter $a_N$.
+
+Thus, based on the Kolmogorov-Wiener filter with an auxiliary approach, which is often called the Hampel filter, it is possible to construct an algorithm for solving the considered problem of human presence detection.
+
+\subsection{GRU Neural Network}
+Recurrent Neural Networks (RNN) are successfully used for processing time series \cite{GRU}. In particular, networks with Long short-term memory (LSTM) performed well on RSSI data. An alternative to the LSTM approach is architectures based on recurrent managed units (GRU).
+
+\subsection{Decision Trees}
+Gradient boosting classifiers can be used for time series forecasting \cite{b14}. These algorithms are based on a combination of decision trees. In such a way a strong classifier is built out of weak classifiers. AdaBoosting and Gradient Boosting Machine algorithm is considered in this work.
+
+Random forest algorithm is ensemble algorithm which consists of the combination of ordinary decision trees. It can also be used for time series forecasting \cite{b15}.
+
+
+\section{Experimental Stand Design}
+In practice, the goal is to determine human presence via a system of two Wi-Fi devices (a receiver device -- a smartphone, and a Wi-Fi access point). Presence is determined based on RSSI metrics. As an additional condition, absence of significant environmental disturbances (movement of dimensional objects, sudden changes in humidity and temperature) is accepted.
+
+The experiment was conducted using a stand consisting of two WiFi devices: a Samsung A7 2018 mobile phone and a TP-Link TL-MR3020 access point with  the Open WRT operating system 07/19/19 firmware. Access to bash via ssh connection is configured on the point with a script for exporting RSSI values to a laptop support. The distance in the living room between the devices is $3$ m, and in the office space – $5$ m. In both cases, the devices were at a height of about $1.5$ m.
+
+% \begin{figure*}[htbp]
+% \centerline{\includegraphics[width=5cm]{shibaev_3.png}}
+% \caption{GRU NN architecture}
+% \label{fig3}
+% \end{figure*}
+
+\section{Implemented Algorithms}
+
+\subsection{Kolmogorov--Wiener Filter}
+Kolmogorov-Wiener Filter is implemented as a separate class. During the fit phase, RSSI data measured in the human absence should be fed to the algorithm. In such a way, noise level is determined. In the transform phase, any RSSI data is passed to be denoised. After on the denoised RSSI values outliers are detected via the Hampel filter. 
+
+
+\subsection{Data Preprocessing}
+No additional data preprocessing was done for the Kolmogorov-Wiener filter. However, data was transformed before being fed into the tree-based algorithms and the GRU neural network. Sliding window technique was used. Let the window size be $s$ for raw RSSI values $r_1, ..., r_n$. The matrix $M = [[r_1, ... r_w], [r_2, ...,r_{w+1}], ..., [r_{n - w}, ..., r_{n}]]$ is composed to be fed into these algorithms. This data set (matrix $M$) is divided into two parts: $M_{train}$ ($71.5\%$) and $M_{test}$ ($28.5\%$).
+Also, it is worth mentioning that cross-validation for hyperparameters tuning was done for tree-based algorithms. 
+
+\subsection{GRU Neural Network}
+The GRU neural network has the following architecture. A GRU layer with $200$ units takes $M$ as an input. $tanh$ is used as an activation function. This layer is followed by two dense layers. The first one has $50$ units and $relu$ as an activation function, the second one has one single unit and linear activation. Adam optimizer with a mean squared error loss is used. It takes approximately $36$-$40$ epochs to train such a network. After that, the model becomes overfitted.
+
+
+\section{Experiment}
+\subsection{Goals}
+
+It is required to check the following basic provisions.
+\begin{enumerate}
+    \item The accuracy of the algorithms considered and implemented.
+    \item Reliability of the assembled stand.
+    \item Correctness of the methodology for detecting a person using RSSI
+\end{enumerate}
+
+\subsection{Methodology}
+Two  experiments were conducted. One is Kolmogorov-Wiener filter-specific, the other one is general for all the considered algorithms.
+In the first case, the person was absent from the room for $200$s, and RSSI data corresponding to human absence was collected
+
+After that, the following actions were performed:
+
+\begin{enumerate}
+    \item for the first $50$ seconds, a person crosses the line between the devices, and is also on the side
+    \item in the next $150$ seconds, the person is removed from the room.
+\end{enumerate}
+RSSI values are requested every second. This experiment is intended to show the Kolmogorov-Wiener filter in action.	
+
+In the second case, for the $2100$ seconds, a human leaves the room every five minutes. RSSI values are also requested every second. The goal of this experiment to collect a dataset to fit and score the considered algorithms.
+Experiments are conducted on the two venues: a living room and an office space.
+
+
+\subsection{Experiment results}
+RSSI raw data and denoised data cleaned with the Kolmogorov-Wiener filter is presented in the Fig.~\ref{fig1} and Fig.~\ref{fig2}.
+
+Accuracy, true positive rate (TPR) and true negative rate (TNR) for all algorithms is estimated on the test part. The accuracy score results for Kolmogorov-Wiener filter, GRU NN and decision trees are presented in the Table \ref{tab3} and the Table \ref{tab4}.
+
+\begin{table}[htbp]
+\caption{Algorithms Comparison - in the Living Room}
+\begin{center}
+\begin{tabular}{|c|c|c|c|}
+\hline
+
+\hline
+\textbf{Algorithm}& \textbf{Accuracy Score}&\textbf{TPR}& \textbf{TNR}  \\
+\hline
+Gradient Boosting & $0.99$ & $0.99$ & $0.997$ \\
+\hline
+Random Forest & $0.99$ & $0.99$ & $0.994$ \\
+\hline
+Ada Boost & $0.98$ & $0.98$ & $0.997$ \\
+\hline
+Wiener Filter & $0.90$ & $1.00$ & $0.83$ \\
+\hline
+GRU NN & $0.98$ & $0.97$ & $0.99$ \\
+\hline
+
+% \multicolumn{4}{l}{$^{\mathrm{a}}$Sample of a Table footnote.}
+\end{tabular}
+\label{tab3}
+\end{center}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Algorithms Comparison - in the Office Space}
+\begin{center}
+\begin{tabular}{|c|c|c|c|}
+\hline
+
+\hline
+\textbf{Algorithm}& \textbf{Accuracy Score}&\textbf{TPR}& \textbf{TNR}  \\
+\hline
+Gradient Boosting & $0.99$ & $0.98$ & $0.99$ \\
+\hline
+Random Forest & $0.98$ & $0.98$ & $0.99$\\
+\hline
+Ada Boost & $0.97$ & $0.95$ & $0.99$ \\
+\hline
+Wiener Filter & $0.94$ & $1.0$ & $0.90$ \\
+\hline
+GRU NN & $0.97$ & $0.97$ & $0.98$ \\
+\hline
+
+% \multicolumn{4}{l}{$^{\mathrm{a}}$Sample of a Table footnote.}
+\end{tabular}
+\label{tab4}
+\end{center}
+\end{table}
+
+
+
+\section{Conclusion and Further Research}
+
+Thus, machine learning algorithms are more accurate than the algorithm based on the Kolmogorov-Wiener filter, which, in addition, requires determining the noise level in the room. Machine learning algorithms do not require special adjustment to the noise level. The results and algorithms are publicly available \cite{b16}.
+
+Wi-Fi sensing is a very promising area of research, as Wi-Fi hardware is constantly improving. Possible directions of the work are as follows:
+\begin{itemize}
+    \item develop new algorithms for channel state information data
+    \item develop an algorithm to solve human detection problem based on both RSSI and CSI values for multiple Wi-Fi access points
+    \item develop techniques to integrate WiFi-sensing into existing IoT solutions
+\end{itemize}
+
+
+\begin{thebibliography}{00}
+\bibitem{b1}  E. Khorov, I. Levitsky, and I. F. Akyildiz, "Current Status and Directions of IEEE 802.11be, the Future Wi-Fi 7," \textit{IEEE Access}, vol. 8, pp. 88664-88688, 2020.
+
+\bibitem{b3} “Wi-Fi Sensing,” Wireless Broadband Alliance, 15-Oct-2019. [Online]. Available: https://wballiance.com/resource/wi-fi-sensing/. [Accessed: 07-Apr-2022]. 
+
+\bibitem{b4} D. D. Coleman and D. A. Westcott, CWNA: Certified Wireless Network Administrator Study Guide: Exam CWNA-107. Indianpolis, IN: SYBEX/John Wiley \& Sons, 2021. 
+
+\bibitem{b5}M. A. A. Karunarathna and I. J. Dayawansa; “Energy absorption by the human body from RF and microwave emissions in Sri Lanka”, \textit{SriLankan Journal of Physics}, Vol. 7, 35-47, 20067.
+
+\bibitem{b6} U. M. Qureshi, F. K. Shaikh, Z. Aziz, S. M. Z. S. Shah, A. A. Sheikh, E. A. Felemban, and S. B. Qaisar, “Rf path and absorption loss estimation for underwater wireless sensor networks in different water environments,” \textit{Sensors (Basel, Switzerland)}, vol. 16, 2016
+
+\bibitem{b7} H. Wang, F. Zhang, and W. Zhang, "Human Detection through RSSI Processing with Packet Dropout in Wireless Sensor Network," \textit{Journal of Sensors}, 2020.
+
+\bibitem{b8} S. Sigg, U. Blanke, and G. Troster, ”The telepathic phone: Frictionless activity recognition from wifi-rssi,” in \textit{IEEE International Conference on Pervasive Computing and Communications (PerCom)}, 2014, pp. 148-155.
+
+\bibitem{b9} P. Santiprapan, K. Sengchuai, N. Jindapetch, H. Saito, and A. Booranawong, “Development of an adaptive device-free human detection system for residential lighting load control,” \textit{Computers \&; Electrical Engineering}, vol. 93, p. 107233, 2021. 
+
+\bibitem{b10} C. Xu, B. Firner, R. S. Moore, Y. Zhang, W. Trappe, R. Howard, F. Zhang, and N. An, “SCPL: Indoor device-free multi-subject counting and localization using radio signal strength,” Proceedings of the 12th international conference on Information processing in sensor networks - IPSN '13, 2013. 
+
+\bibitem{b11} Y. Yuan, J. Zhao, C. Qiu, and W. Xi, “Estimating crowd density in an RF-based dynamic environment,” IEEE Sensors Journal, vol. 13, no. 10, pp. 3837–3845, 2013. 
+
+\bibitem{b12} C. Schleicher, “Kolmogorov-Wiener filters for finite time series,” SSRN Electronic Journal, 2004. 
+
+\bibitem{b13} F. R. Hampel, “The influence curve and its role in robust estimation,” Journal of the American Statistical Association, vol. 69, no. 346, pp. 383–393, 1974. 
+
+\bibitem{GRU} F. A. Gers, D. Eck, and J. Schmidhuber, “Applying LSTM to time series predictable through time-window approaches,” Perspectives in Neural Computing, pp. 193–200, 2002. 
+
+\bibitem{b14} T. Cinto, A. L. Gradvohl, G. P. Coelho, and A. E. da Silva, “Solar flare forecasting using time series and extreme gradient boosting ensembles,” Solar Physics, vol. 295, no. 7, 2020. 
+
+\bibitem{b15} M. J. Kane, N. Price, M. Scotch, and P. Rabinowitz, “Comparison of Arima and random forest time series models for prediction of avian influenza H5N1 outbreaks,” BMC Bioinformatics, vol. 15, no. 1, 2014. 
+
+\bibitem{b16} P. Shibaev, 2022, Kolmogorov-Wiener filter implementation, GRU neural network, experimental data [Source code] https://github.com/shibaeff/RSSISensing
+\end{thebibliography}
+
+
+\end{document}
